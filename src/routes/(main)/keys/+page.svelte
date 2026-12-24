@@ -84,7 +84,10 @@
 		return (cents / 100).toFixed(2);
 	}
 
-	function ownedKeys(product: ProductSummary): RedemptionSummary[] {
+	// me is passed explicitly: Svelte only re-runs a template
+	// expression when a variable it references changes, and a
+	// function reading `me` from the closure is invisible to it.
+	function ownedKeys(me: Me | null, product: ProductSummary): RedemptionSummary[] {
 		if (!me) return [];
 		return me.redemptions.filter((r) => r.product_name === product.name);
 	}
@@ -96,7 +99,7 @@
 		return key.slice(0, key.length / 2) + '…';
 	}
 
-	function ownerAvatar(redemption: RedemptionSummary) {
+	function ownerAvatar(me: Me | null, redemption: RedemptionSummary) {
 		return me?.connections.find((c) => c.key === redemption.primary_key)?.avatar_url ?? null;
 	}
 
@@ -147,13 +150,13 @@
 							<div class="product-body">
 								{meta?.desc ?? ''}
 							</div>
-							{#if ownedKeys(product).length > 0}
+							{#if ownedKeys(me, product).length > 0}
 								<div class="download-keys">
-									{#each ownedKeys(product) as redemption}
+									{#each ownedKeys(me, product) as redemption}
 										<div class="download-key">
 											<a href={redemption.download_key}>
-												{#if ownerAvatar(redemption)}
-													<img src={ownerAvatar(redemption)} alt="" data-radius="2" />
+												{#if ownerAvatar(me, redemption)}
+													<img src={ownerAvatar(me, redemption)} alt="" data-radius="2" />
 												{/if}
 												{keyLabel(redemption)}
 											</a>
