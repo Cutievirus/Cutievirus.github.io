@@ -37,17 +37,20 @@
 <div class="credit-name-form">
 	<label>
 		Credit name for {label}
-		<input
-			bind:value
-			maxlength="32"
-			placeholder={connection.display_name ?? connection.username ?? ''}
-			disabled={busy}
-			on:keydown={keydown}
-		/>
+		<div class='credit-name-line'>
+			<input
+				bind:value
+				maxlength="32"
+				placeholder={connection.display_name ?? connection.username ?? ''}
+				disabled={busy}
+				on:keydown={keydown}
+			/>
+			<Button action={save}>Save</Button>
+			{#if saved}<span class="saved">Saved.</span>{/if}
+			{#if error}<span class="error">{error}</span>{/if}
+		</div>
 	</label>
-	<Button small action={save}>Save</Button>
-	{#if saved}<span class="saved">Saved.</span>{/if}
-	{#if error}<span class="error">{error}</span>{/if}
+
 	<p class="hint">How you're credited as a patron. Leave it empty to use your Patreon name.</p>
 </div>
 
@@ -57,16 +60,18 @@
 	.credit-name-form{
 		margin-top: scale(8px);
 	}
+	.credit-name-line{
+		display:flex;
+		margin: scale(4px) scale(16px);
+	}
 	label{
 		display: block;
 	}
 	input{
-		display: block;
-		width: calc(100% - scale(32px));
-		margin: scale(4px) scale(16px);
-		padding: scale(6px);
+		margin: scale(4px) 0;
+		flex-grow:1;
 		box-sizing: border-box;
-		background-color: color-mix(in srgb, var(--message-window-bg), white 10%);
+		background-color: color-mix(in srgb, var(--message-window-bg), black 60%);
 		border: scale(1px) solid #fff6;
 		color: inherit;
 		font: inherit;

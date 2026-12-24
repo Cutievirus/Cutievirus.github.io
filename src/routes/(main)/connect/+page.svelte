@@ -22,7 +22,6 @@
 	let me: Me | null = null;
 	let error = '';
 	let busy = false;
-	let confirmUnlinkKey = '';
 
 	const iconSize = 16;
 
@@ -66,11 +65,6 @@
 	}
 
 	async function unlink(connection: ConnectionSummary) {
-		if (confirmUnlinkKey !== connection.key) {
-			confirmUnlinkKey = connection.key;
-			return;
-		}
-		confirmUnlinkKey = '';
 		busy = true;
 		error = '';
 		try {
@@ -126,11 +120,10 @@
 					{#if tier(connection)}<span>— {tier(connection)}</span>{/if}
 					<span class="conn-starmium">☆{starmium(connection.starmium.available)}</span>
 					{#if me.connections.length > 1}
-						<button
-							class="unlink"
+						<Button small
 							disabled={busy}
-							on:click={() => unlink(connection)}
-						>{confirmUnlinkKey === connection.key ? 'Unlink?' : 'Unlink'}</button>
+							action={() => unlink(connection)}
+						>Unlink</Button>
 					{/if}
 				</li>
 			{/each}
@@ -172,17 +165,15 @@
 	}
 
 	.conn-starmium {
-		float: right;
-	}
-
-	.unlink {
-		float: right;
-		margin-left: scale(4px);
+		display:inline-block;
+		flex: 1;
+		text-align: right;
 	}
 
 	ul {
 		padding: 0;
 		li {
+			display:flex;
 			margin-top: scale(1px);
 			list-style: none;
 			&:nth-child(odd) {
