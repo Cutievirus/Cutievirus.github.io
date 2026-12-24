@@ -160,6 +160,20 @@ export async function claimKey(product: string): Promise<ClaimResult> {
 	return data;
 }
 
+export interface ProductSummary {
+	name: string;
+	title: string;
+	starmium_price: number;
+	stock: number;
+}
+
+/** Public product catalog with live stock counts (for the /keys page). */
+export async function getProducts(): Promise<ProductSummary[]> {
+	const { data, error } = await supabase.rpc('get_products');
+	if (error) throw error;
+	return data;
+}
+
 /** Public patron credits (credit names + lifetime support, no private data). */
 export async function getPatronCredits() {
 	const { data, error } = await supabase.rpc('get_patron_credits');

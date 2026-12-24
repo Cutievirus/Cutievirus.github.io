@@ -1,0 +1,30 @@
+img{
+    height: scale(100px);
+    margin-right:scale(4px);
+}
+
+.products{
+    display:flex;
+    flex-wrap: wrap;
+    max-width: scale(800px);
+}
+.product{
+    flex: max(scale(300px), 50%);
+    max-width: 100%;
+}
+
+.product-body{
+    flex-grow: 1;
+    @include font10;
+    padding-top:scale(2px);
+}
+.store-page{
+    @include font10;
+    display:block;
+}
+hr{
+    width:100%;
+}
+.spacer{
+    flex-grow: 1;
+}
