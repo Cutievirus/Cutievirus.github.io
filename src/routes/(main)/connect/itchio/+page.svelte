@@ -17,12 +17,10 @@
 			if (!access_token || !state) throw new Error('missing token or state from itch.io');
 			const result = await linkItchio(access_token, state);
 			if (result.login) {
-				// signing in to the account this itch.io connection belongs to
+				// signing in as this itch.io connection
 				location.href = result.login;
-			} else if (result.pending) {
-				// creating / connecting / moving / merging needs a confirmation
-				location.href = `/connect/confirm?pending=${result.pending}`;
 			} else {
+				// it silently joined the bundle we were signed in as
 				location.href = '/connect';
 			}
 		} catch (e) {

@@ -21,8 +21,8 @@ async function softAuthHeaders(): Promise<HeadersInit> {
 
 /**
  * Start OAuth with a provider. Returns the provider's authorize URL.
- * When signed in, the session goes along so the backend knows who is
- * starting the flow (that's what makes Connect / Move / Merge possible).
+ * When signed in, the session goes along so the backend knows whose
+ * bundle the proven identity should silently join.
  */
 export async function oauthStart(provider: Provider, next = '/connect'): Promise<string> {
 	const res = await fetch(`${FUNCTIONS_URL}/oauth-start`, {
@@ -42,14 +42,13 @@ export async function connectProvider(provider: Provider) {
 
 export interface ItchioLinkResult {
 	login?: string;
-	pending?: string;
-	ok?: boolean;
+	done?: boolean;
 }
 
 /**
- * itch.io hands its token back in the URL fragment; forward it to the backend.
- * The result says what happens next: follow `login` to sign in, or go to the
- * confirmation page with `pending`.
+ * itch.io hands its token back in the URL fragment; forward it to the
+ * backend. The result says what happens next: follow `login` to sign
+ * in, or `done` -- it joined the bundle you were already signed in as.
  */
 export async function linkItchio(accessToken: string, state: string): Promise<ItchioLinkResult> {
 	const res = await fetch(`${FUNCTIONS_URL}/itchio-link`, {
@@ -62,55 +61,18 @@ export async function linkItchio(accessToken: string, state: string): Promise<It
 	return data;
 }
 
-export type PendingActionKind = 'login' | 'create' | 'connect' | 'move' | 'merge';
-
-export interface PendingDescription {
-	action: PendingActionKind;
-	connection: {
-		source: Provider;
-		remote_id: string;
-		key: string;
-		display_name: string | null;
-		username: string | null;
-		avatar_url: string | null;
-	};
-	account: { display_name: string } | null;
-	source_account: { display_name: string } | null;
-	next_path: string;
-}
-
-/** Describe a pending Create / Connect / Move / Merge for the confirm page. */
-export async function getPending(token: string): Promise<PendingDescription> {
-	const res = await fetch(`${FUNCTIONS_URL}/pending-action?token=${encodeURIComponent(token)}`);
-	const data = await res.json().catch(() => ({}));
-	if (!res.ok) throw new Error(data.error ?? 'This confirmation has expired');
-	return data;
-}
-
-/** Confirm or cancel a pending action. Confirming a Create returns a redirect. */
-export async function resolvePending(
-	token: string,
-	action: 'confirm' | 'cancel'
-): Promise<{ ok?: boolean; redirect?: string; cancelled?: boolean }> {
-	const res = await fetch(`${FUNCTIONS_URL}/pending-action`, {
-		method: 'POST',
-		headers: await softAuthHeaders(),
-		body: JSON.stringify({ token, action })
-	});
-	const data = await res.json().catch(() => ({}));
-	if (!res.ok) throw new Error(data.error ?? 'Action failed');
-	return data;
-}
-
-/** Remove one of your secondary connections (the primary can't be removed). */
-export async function removeConnection(source: Provider, remoteId: string) {
-	const res = await fetch(`${FUNCTIONS_URL}/remove-connection`, {
+/**
+ * Unlink one connection from your bundle. It keeps its record,
+ * starmium and keys, just as a bundle of one.
+ */
+export async function unlinkConnection(source: Provider, remoteId: string) {
+	const res = await fetch(`${FUNCTIONS_URL}/unlink-connection`, {
 		method: 'POST',
 		headers: await authHeaders(),
 		body: JSON.stringify({ source, remote_id: remoteId })
 	});
 	const data = await res.json().catch(() => ({}));
-	if (!res.ok) throw new Error(data.error ?? 'Remove failed');
+	if (!res.ok) throw new Error(data.error ?? 'Unlink failed');
 	return data;
 }
 
@@ -118,12 +80,12 @@ export interface ConnectionSummary {
 	key: string;
 	source: Provider;
 	remote_id: string;
+	credit_name: string | null;
 	avatar_url: string | null;
 	display_name: string | null;
 	username: string | null;
 	expires_at: string | null;
 	updated_at: string;
-	is_primary: boolean;
 	starmium: { total: number; spent: number; available: number };
 }
 
@@ -149,13 +111,8 @@ export interface RedemptionSummary {
 }
 
 export interface Me {
-	profile: {
-		id: string;
-		display_name: string;
-		avatar_url: string | null;
-		primary_key: string;
-		created_at: string;
-	};
+	/** The connection this session belongs to. */
+	session_key: string;
 	is_admin: boolean;
 	connections: ConnectionSummary[];
 	memberships: MembershipSummary[];
@@ -163,18 +120,22 @@ export interface Me {
 	starmium: number;
 }
 
-/** Signed-in user's profile, connections, starmium and redemptions. */
+/** Your whole bundle: connections, starmium and redemptions. */
 export async function getMe(): Promise<Me> {
 	const res = await fetch(`${FUNCTIONS_URL}/me`, { headers: await authHeaders() });
 	if (!res.ok) throw new Error('Not signed in');
 	return res.json();
 }
 
-export async function setDisplayName(display_name: string) {
-	const res = await fetch(`${FUNCTIONS_URL}/set-display-name`, {
+/**
+ * Set the name a connection is credited under (the Patreon reward).
+ * Pass null to clear it and fall back to the provider name.
+ */
+export async function setCreditName(connectionKey: string, creditName: string | null) {
+	const res = await fetch(`${FUNCTIONS_URL}/set-credit-name`, {
 		method: 'POST',
 		headers: await authHeaders(),
-		body: JSON.stringify({ display_name })
+		body: JSON.stringify({ connection_key: connectionKey, credit_name: creditName })
 	});
 	const data = await res.json();
 	if (!res.ok) throw new Error(data.error ?? 'Save failed');
@@ -199,7 +160,7 @@ export async function claimKey(product: string): Promise<ClaimResult> {
 	return data;
 }
 
-/** Public patron credits (display names + lifetime support, no private data). */
+/** Public patron credits (credit names + lifetime support, no private data). */
 export async function getPatronCredits() {
 	const { data, error } = await supabase.rpc('get_patron_credits');
 	if (error) throw error;

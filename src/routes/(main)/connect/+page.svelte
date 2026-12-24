@@ -4,8 +4,8 @@
 	import {
 		connectProvider,
 		getMe,
-		removeConnection,
 		signOut,
+		unlinkConnection,
 		type ConnectionSummary,
 		type Me
 	} from '$lib/backend';
@@ -16,12 +16,13 @@
 	import PageTitle from '$lib/components/PageTitle.svelte';
 	import BrandIcon from './BrandIcon.svelte';
 	import ConnectButtons from './ConnectButtons.svelte';
+	import CreditNameForm from './CreditNameForm.svelte';
 
 	let session: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'] = null;
 	let me: Me | null = null;
 	let error = '';
 	let busy = false;
-	let confirmRemoveKey = '';
+	let confirmUnlinkKey = '';
 
 	const iconSize = 16;
 
@@ -64,19 +65,19 @@
 		}
 	}
 
-	async function remove(connection: ConnectionSummary) {
-		if (confirmRemoveKey !== connection.key) {
-			confirmRemoveKey = connection.key;
+	async function unlink(connection: ConnectionSummary) {
+		if (confirmUnlinkKey !== connection.key) {
+			confirmUnlinkKey = connection.key;
 			return;
 		}
-		confirmRemoveKey = '';
+		confirmUnlinkKey = '';
 		busy = true;
 		error = '';
 		try {
-			await removeConnection(connection.source, connection.remote_id);
+			await unlinkConnection(connection.source, connection.remote_id);
 			await loadMe();
 		} catch {
-			error = 'Could not remove that connection.';
+			error = 'Could not unlink that connection.';
 		}
 		busy = false;
 	}
@@ -121,21 +122,23 @@
 						<Img src={connection.avatar_url} width={iconSize} height={iconSize} radius={1} alt="" />
 					{/if}
 					{label(connection)}
-					{#if connection.is_primary}<span class="primary">(primary)</span>{/if}
 					{#if expired(connection)}<span class="expired">(expired)</span>{/if}
 					{#if tier(connection)}<span>— {tier(connection)}</span>{/if}
 					<span class="conn-starmium">☆{starmium(connection.starmium.available)}</span>
-					{#if !connection.is_primary}
+					{#if me.connections.length > 1}
 						<button
-							class="remove"
+							class="unlink"
 							disabled={busy}
-							onclick={() => remove(connection)}
-						>{confirmRemoveKey === connection.key ? 'Remove?' : 'Remove'}</button>
+							on:click={() => unlink(connection)}
+						>{confirmUnlinkKey === connection.key ? 'Unlink?' : 'Unlink'}</button>
 					{/if}
 				</li>
 			{/each}
 		</ul>
 		<p>☆{starmium(me.starmium)}</p>
+		{#each me.connections.filter((c) => c.source === 'patreon') as connection}
+			<CreditNameForm {connection} label={label(connection)} onsave={loadMe} />
+		{/each}
 	{/if}
 
 	{#if me && me.redemptions.length}
@@ -168,15 +171,11 @@
 		color: $error-text-color;
 	}
 
-	.primary {
-		opacity: 0.7;
-	}
-
 	.conn-starmium {
 		float: right;
 	}
 
-	.remove {
+	.unlink {
 		float: right;
 		margin-left: scale(4px);
 	}
